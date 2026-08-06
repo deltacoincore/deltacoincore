@@ -99,6 +99,9 @@ static const unsigned int DEFAULT_TX_CONFIRM_TARGET = 6;
 static const bool DEFAULT_WALLET_RBF = false;
 static const bool DEFAULT_WALLETBROADCAST = true;
 static const bool DEFAULT_DISABLE_WALLET = false;
+static constexpr CAmount DEFAULT_STAKE_SPLIT_THRESHOLD = 20000 * COIN;
+extern CAmount nStakeSplitThreshold;
+std::vector<CAmount> GetCoinStakeOutputValues(CAmount credit, CAmount splitThreshold);
 
 //! Pre-calculated constants for input size estimation in *virtual size*
 static constexpr size_t DUMMY_NESTED_P2WPKH_INPUT_SIZE = 91;

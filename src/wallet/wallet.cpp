@@ -42,6 +42,16 @@
 #include <boost/algorithm/string/replace.hpp>
 
 static const size_t OUTPUT_GROUP_MAX_ENTRIES = 10;
+CAmount nStakeSplitThreshold = DEFAULT_STAKE_SPLIT_THRESHOLD;
+
+std::vector<CAmount> GetCoinStakeOutputValues(CAmount credit, CAmount splitThreshold)
+{
+    if (splitThreshold > 0 && credit >= splitThreshold) {
+        const CAmount firstOutput = credit / 2;
+        return {firstOutput, credit - firstOutput};
+    }
+    return {credit};
+}
 
 static CCriticalSection cs_wallets;
 static std::vector<std::shared_ptr<CWallet>> vpwallets GUARDED_BY(cs_wallets);
@@ -2453,7 +2463,9 @@ bool CWallet::CreateCoinStake(interfaces::Chain::Lock& locked_chain, const Conse
         CTxOut emptyOutput;
         emptyOutput.SetEmpty();
         txNew.vout.push_back(emptyOutput);
-        txNew.vout.push_back(CTxOut(nCredit, output.tx->tx->vout[output.i].scriptPubKey));
+        for (const CAmount value : GetCoinStakeOutputValues(nCredit, nStakeSplitThreshold)) {
+            txNew.vout.push_back(CTxOut(value, output.tx->tx->vout[output.i].scriptPubKey));
+        }
 
         if (!SignTransaction(txNew)) {
             strFailReason = _("Signing coinstake failed");

@@ -1,49 +1,81 @@
 <div align="center">
-<h1>Deltacoin Core [DECO, Ɗ]</h1>
- 
-![foxdemo](https://deltacoincore.com/assets/images/DCBANNER.png) 
-#
- 
-<p><a href="https://deltacoincore.com/" rel="nofollow"><img src="https://i.imgur.com/HFg9jOi.jpg" alt="Build Status" data-canonical-src="https://i.imgur.com/HFg9jOi.jpg" style="max-width:100%;"></a> <a href="https://deltacoincore.com/" rel="nofollow"><img src="https://i.imgur.com/N2Xu7Qy.jpg" alt="Build Status" data-canonical-src="https://i.imgur.com/N2Xu7Qy.jpg" style="max-width:100%;"></a></p>
+  <img src="doc/img/deltacoin-core.png" alt="Deltacoin Core" width="156">
+  <h1>Deltacoin Core</h1>
+  <p><strong>Open-source currency, built to move.</strong></p>
+  <p>
+    <a href="https://deltacoincore.com/">Website</a> &bull;
+    <a href="https://github.com/deltacoincore/deltacoincore/releases/latest">Wallets</a> &bull;
+    <a href="https://explorer.deltacoincore.com/">Explorer</a> &bull;
+    <a href="https://discord.gg/wdDB7enqkJ">Discord</a>
+  </p>
 </div>
-Deltacoin is a cryptocurrency like Bitcoin, although it does not use SHA256 as its proof of work (POW). Taking development cues from Litecoin, Deltacoin currently employs a simplified variant of scrypt.
-<br>
-***The main use-case of Deltacoin - Tipping System for Developers
- (Quality Code Contributions)***
 
-**• Website:** https://deltacoincore.com.
- 
-# License – MIT license
-Deltacoin Core is released under the terms of the MIT license. See COPYING for more information or see opensource.org
+Deltacoin is an open-source peer-to-peer digital currency combining
+proof-of-work mining, proof-of-stake participation, public wallets, and
+transparent network tools. Deltacoin Core provides the full desktop wallet,
+node, RPC interface, and command-line tools for the DECO network.
 
-# Development and contributions 
-Development is ongoing, and the development team, as well as other volunteers, can freely work in their own trees and submit pull requests when features or bug fixes are ready.
- • More information will be added here • 
+## Network at a Glance
 
-# F.A.Q 
-How many Deltacoins can exist?
-There is a max supply of 8,000,000,000 Deltacoins.
+| | Deltacoin mainnet |
+| --- | --- |
+| Ticker | `DECO` |
+| Consensus | Hybrid PoW and PoS |
+| PoS activation | Block `83,100` |
+| Independent PoW/PoS difficulty | Block `85,000` |
+| Target block time | 5 minutes |
+| PoW block reward | `9,999 DECO` |
+| PoS block reward | `333 DECO` |
+| Minimum stake age | 24 hours |
+| P2P port | `33604` |
+| RPC port | `33603` |
+| Protocol | `70016` |
+| Current wallet | `v1.1.7` |
+| License | MIT |
 
-Deltacoin Core v1.1.0 activates hybrid proof-of-work/proof-of-stake rules at mainnet block 83,100. After activation, proof-of-stake blocks receive a fixed 333 DECO reward and proof-of-work blocks use a 9,999 DECO subsidy.
+## Get Deltacoin Core
 
-# Deltacoin mining information 
-Deltacoin uses a simplified variant of the scrypt key derivation function for proof-of-work with difficulty readjustment after every block. Version 1.1.0 adds proof-of-stake support so the chain can continue moving when mining activity is low. Encrypted wallets must be unlocked for staking before they can mint proof-of-stake blocks.
+Official Windows and Linux packages are published on the
+[releases page](https://github.com/deltacoincore/deltacoincore/releases/latest).
+Release downloads include SHA-256 checksums so packages can be verified before
+use.
 
-# OS_Builds
-Windows &
-Linux
- 
-# Ports
-RPC | P2P
------------- | -------------
-33603 | 33604
+Before upgrading, close the previous wallet cleanly and keep a secure backup
+of `wallet.dat`. Official release notes describe any version-specific steps.
 
+## Mining and Staking
 
-# Development tips & tricks
-TODO
+Deltacoin uses scrypt proof of work alongside proof of stake. An encrypted
+wallet must be unlocked for staking before it can create proof-of-stake
+blocks. Wallet v1.1.7 displays the net staking reward in transaction history
+and can split large coinstake returns into more practical wallet outputs.
 
-# Other
- **• More info will be added to this readme as it becomes available! Thank you for your patience! •**
- 
- • Deltacoincore Development Team •
+The default split threshold is `20,000 DECO`. It can be changed locally with
+`stakesplitthreshold`, or set to `0` to disable automatic splitting. This is a
+wallet policy setting and does not change network consensus.
 
+## Build from Source
+
+Platform build instructions and dependency guidance are maintained in the
+[`doc`](doc) and [`depends`](depends) directories. Tagged releases are the
+recommended source points for production builds; the development branch may
+contain work that has not yet shipped in an official wallet.
+
+Useful references:
+
+- [Unix build notes](doc/build-unix.md)
+- [Windows build notes](doc/build-windows.md)
+- [Contribution guide](CONTRIBUTING.md)
+
+## Security and Support
+
+Never share wallet private keys, seed material, passwords, or `wallet.dat`.
+Use the [Deltacoin community](https://discord.gg/wdDB7enqkJ) for general
+support and the
+[issue tracker](https://github.com/deltacoincore/deltacoincore/issues) for
+clear, reproducible software problems.
+
+## License
+
+Deltacoin Core is distributed under the MIT License. See [COPYING](COPYING)
+for the complete license text.

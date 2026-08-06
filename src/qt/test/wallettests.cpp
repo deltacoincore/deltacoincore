@@ -12,6 +12,7 @@
 #include <qt/sendcoinsdialog.h>
 #include <qt/sendcoinsentry.h>
 #include <qt/transactiontablemodel.h>
+#include <qt/transactionrecord.h>
 #include <qt/transactionview.h>
 #include <qt/walletmodel.h>
 #include <key_io.h>
@@ -38,6 +39,51 @@
 
 namespace
 {
+void TestStakeTransactionRecord()
+{
+    CMutableTransaction stake;
+    stake.vin.emplace_back(COutPoint(uint256S("01"), 0));
+    CTxOut marker;
+    marker.SetEmpty();
+    stake.vout.push_back(marker);
+    stake.vout.emplace_back(100333 * COIN, CScript() << OP_TRUE);
+
+    interfaces::WalletTx wtx{};
+    wtx.tx = MakeTransactionRef(std::move(stake));
+    wtx.txin_is_mine = {ISMINE_SPENDABLE};
+    wtx.txout_is_mine = {ISMINE_NO, ISMINE_SPENDABLE};
+    wtx.credit = 100333 * COIN;
+    wtx.debit = 100000 * COIN;
+    wtx.is_coinbase = false;
+    wtx.is_coinstake = true;
+
+    const QList<TransactionRecord> records = TransactionRecord::decomposeTransaction(wtx);
+    QCOMPARE(records.size(), 1);
+    QCOMPARE(records.front().type, TransactionRecord::Staked);
+    QCOMPARE(records.front().credit, 333 * COIN);
+    QCOMPARE(records.front().debit, CAmount{0});
+}
+
+void TestStakeOutputSplitting()
+{
+    const std::vector<CAmount> belowThreshold = GetCoinStakeOutputValues(19999 * COIN, 20000 * COIN);
+    QCOMPARE(belowThreshold.size(), size_t{1});
+    QCOMPARE(belowThreshold[0], 19999 * COIN);
+
+    const std::vector<CAmount> atThreshold = GetCoinStakeOutputValues(20000 * COIN, 20000 * COIN);
+    QCOMPARE(atThreshold.size(), size_t{2});
+    QCOMPARE(atThreshold[0], 10000 * COIN);
+    QCOMPARE(atThreshold[1], 10000 * COIN);
+
+    const std::vector<CAmount> odd = GetCoinStakeOutputValues(20000 * COIN + 1, 20000 * COIN);
+    QCOMPARE(odd.size(), size_t{2});
+    QCOMPARE(odd[0] + odd[1], 20000 * COIN + 1);
+
+    const std::vector<CAmount> disabled = GetCoinStakeOutputValues(50000 * COIN, 0);
+    QCOMPARE(disabled.size(), size_t{1});
+    QCOMPARE(disabled[0], 50000 * COIN);
+}
+
 //! Press "Yes" or "Cancel" buttons in modal send confirmation dialog.
 void ConfirmSend(QString* text = nullptr, bool cancel = false)
 {
@@ -265,5 +311,7 @@ void WalletTests::walletTests()
         return;
     }
 #endif
+    TestStakeTransactionRecord();
+    TestStakeOutputSplitting();
     TestGUI();
 }

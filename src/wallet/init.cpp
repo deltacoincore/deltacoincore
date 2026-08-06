@@ -17,6 +17,7 @@
 #include <script/script.h>
 #include <outputtype.h>
 #include <timedata.h>
+#include <ui_interface.h>
 #include <util/system.h>
 #include <util/moneystr.h>
 #include <validation.h>
@@ -231,6 +232,7 @@ void WalletInit::AddWalletOptions() const
     gArgs.AddArg("-salvagewallet", "Attempt to recover private keys from a corrupt wallet on startup", false, OptionsCategory::WALLET);
     gArgs.AddArg("-spendzeroconfchange", strprintf("Spend unconfirmed change when sending transactions (default: %u)", DEFAULT_SPEND_ZEROCONF_CHANGE), false, OptionsCategory::WALLET);
     gArgs.AddArg("-staking=<n>", strprintf("Enable automatic proof-of-stake minting when hybrid PoS is active and the wallet is unlocked (default: %u)", true), false, OptionsCategory::WALLET);
+    gArgs.AddArg("-stakesplitthreshold=<amt>", strprintf("Split coinstake returns at or above this amount into two spendable outputs after maturity (default: %s %s, 0 disables)", FormatMoney(DEFAULT_STAKE_SPLIT_THRESHOLD), CURRENCY_UNIT), false, OptionsCategory::WALLET);
     gArgs.AddArg("-txconfirmtarget=<n>", strprintf("If paytxfee is not set, include enough fee so transactions begin confirmation on average within n blocks (default: %u)", DEFAULT_TX_CONFIRM_TARGET), false, OptionsCategory::WALLET);
     gArgs.AddArg("-upgradewallet", "Upgrade wallet to latest format on startup", false, OptionsCategory::WALLET);
     gArgs.AddArg("-wallet=<path>", "Specify wallet database path. Can be specified multiple times to load multiple wallets. Path is interpreted relative to <walletdir> if it is not absolute, and will be created if it does not exist (as a directory containing a wallet.dat file and log files). For backwards compatibility this will also accept names of existing data files in <walletdir>.)", false, OptionsCategory::WALLET);
@@ -249,6 +251,15 @@ void WalletInit::AddWalletOptions() const
 
 bool WalletInit::ParameterInteraction() const
 {
+    if (gArgs.IsArgSet("-stakesplitthreshold")) {
+        CAmount amount = 0;
+        const std::string value = gArgs.GetArg("-stakesplitthreshold", "");
+        if (!ParseMoney(value, amount) || amount < 0) {
+            return InitError(AmountErrMsg("stakesplitthreshold", value));
+        }
+        nStakeSplitThreshold = amount;
+    }
+
     if (gArgs.GetBoolArg("-disablewallet", DEFAULT_DISABLE_WALLET)) {
         for (const std::string& wallet : gArgs.GetArgs("-wallet")) {
             LogPrintf("%s: parameter interaction: -disablewallet -> ignoring -wallet=%s\n", __func__, wallet);

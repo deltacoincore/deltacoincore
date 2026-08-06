@@ -37,6 +37,19 @@ QList<TransactionRecord> TransactionRecord::decomposeTransaction(const interface
     uint256 hash = wtx.tx->GetHash();
     std::map<std::string, std::string> mapValue = wtx.value_map;
 
+    if (wtx.is_coinstake)
+    {
+        TransactionRecord sub(hash, nTime, TransactionRecord::Staked, "", 0, nNet);
+        for (const isminetype mine : wtx.txin_is_mine) {
+            if (mine & ISMINE_WATCH_ONLY) {
+                sub.involvesWatchAddress = true;
+                break;
+            }
+        }
+        parts.append(sub);
+        return parts;
+    }
+
     if (nNet > 0 || wtx.is_coinbase)
     {
         //
@@ -167,7 +180,7 @@ void TransactionRecord::updateStatus(const interfaces::WalletTxStatus& wtx, int 
     // Sort order, unrecorded transactions sort to the top
     status.sortKey = strprintf("%010d-%01d-%010u-%03d",
         wtx.block_height,
-        wtx.is_coinbase ? 1 : 0,
+        (wtx.is_coinbase || wtx.is_coinstake) ? 1 : 0,
         wtx.time_received,
         idx);
     status.countsForBalance = wtx.is_trusted && !(wtx.blocks_to_maturity > 0);
@@ -187,7 +200,7 @@ void TransactionRecord::updateStatus(const interfaces::WalletTxStatus& wtx, int 
         }
     }
     // For generated transactions, determine maturity
-    else if(type == TransactionRecord::Generated)
+    else if(type == TransactionRecord::Generated || type == TransactionRecord::Staked)
     {
         if (wtx.blocks_to_maturity > 0)
         {
