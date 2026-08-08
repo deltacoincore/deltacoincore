@@ -129,7 +129,7 @@ public:
     TransactionStatus status;
 
     /** Whether the transaction was sent/received with a watch-only address */
-    bool involvesWatchAddress;
+    bool involvesWatchAddress{false};
 
     /** Return the unique identifier for this transaction (part) */
     QString getTxHash() const;

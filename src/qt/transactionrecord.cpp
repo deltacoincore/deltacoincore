@@ -217,7 +217,22 @@ void TransactionRecord::updateStatus(const interfaces::WalletTxStatus& wtx, int 
         }
         else
         {
-            status.status = TransactionStatus::Confirmed;
+            if (status.depth < 0)
+            {
+                status.status = TransactionStatus::NotAccepted;
+            }
+            else if (status.depth == 0)
+            {
+                status.status = TransactionStatus::Unconfirmed;
+            }
+            else if (status.depth < RecommendedNumConfirmations)
+            {
+                status.status = TransactionStatus::Confirming;
+            }
+            else
+            {
+                status.status = TransactionStatus::Confirmed;
+            }
         }
     }
     else

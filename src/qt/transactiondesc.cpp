@@ -39,12 +39,18 @@ QString TransactionDesc::FormatTxStatus(const interfaces::WalletTx& wtx, const i
     else
     {
         int nDepth = status.depth_in_main_chain;
+        if ((status.is_coinbase || status.is_coinstake) && status.blocks_to_maturity > 0)
+        {
+            if (!status.is_in_main_chain)
+                return tr("Generated but not accepted");
+            return tr("Immature (%1 confirmations, matures in %2 more blocks)").arg(nDepth).arg(status.blocks_to_maturity);
+        }
         if (nDepth < 0)
             return tr("conflicted with a transaction with %1 confirmations").arg(-nDepth);
         else if (nDepth == 0)
             return tr("0/unconfirmed, %1").arg((inMempool ? tr("in memory pool") : tr("not in memory pool"))) + (status.is_abandoned ? ", "+tr("abandoned") : "");
-        else if (nDepth < 7)
-            return tr("%1/unconfirmed").arg(nDepth);
+        else if (nDepth < TransactionRecord::RecommendedNumConfirmations)
+            return tr("Confirming (%1 of %2 recommended confirmations)").arg(nDepth).arg(TransactionRecord::RecommendedNumConfirmations);
         else
             return tr("%1 confirmations").arg(nDepth);
     }

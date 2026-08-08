@@ -62,6 +62,31 @@ void TestStakeTransactionRecord()
     QCOMPARE(records.front().type, TransactionRecord::Staked);
     QCOMPARE(records.front().credit, 333 * COIN);
     QCOMPARE(records.front().debit, CAmount{0});
+    QVERIFY(!records.front().involvesWatchAddress);
+
+    interfaces::WalletTxStatus status{};
+    status.block_height = 100;
+    status.depth_in_main_chain = 1;
+    status.blocks_to_maturity = COINBASE_MATURITY;
+    status.is_final = true;
+    status.is_trusted = true;
+    status.is_coinstake = true;
+    status.is_in_main_chain = true;
+
+    TransactionRecord record = records.front();
+    record.updateStatus(status, 100, 0);
+    QCOMPARE(record.status.status, TransactionStatus::Immature);
+    QCOMPARE(record.status.matures_in, COINBASE_MATURITY);
+
+    status.depth_in_main_chain = COINBASE_MATURITY + 1;
+    status.blocks_to_maturity = 0;
+    record.updateStatus(status, 120, 0);
+    QCOMPARE(record.status.status, TransactionStatus::Confirmed);
+
+    wtx.txin_is_mine = {ISMINE_WATCH_ONLY};
+    const QList<TransactionRecord> watchedRecords = TransactionRecord::decomposeTransaction(wtx);
+    QCOMPARE(watchedRecords.size(), 1);
+    QVERIFY(watchedRecords.front().involvesWatchAddress);
 }
 
 void TestStakeOutputSplitting()
