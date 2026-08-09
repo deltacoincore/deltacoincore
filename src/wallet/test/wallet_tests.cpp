@@ -34,6 +34,26 @@ static void AddKey(CWallet& wallet, const CKey& key)
     wallet.AddKeyPubKey(key, key.GetPubKey());
 }
 
+BOOST_FIXTURE_TEST_CASE(conflicted_coinstake_maturity, TestChain100Setup)
+{
+    CMutableTransaction stake;
+    stake.vin.emplace_back(COutPoint(uint256S("01"), 0));
+    stake.vout.emplace_back(0, CScript());
+    stake.vout.emplace_back(333 * COIN, CScript());
+
+    CTransactionRef stake_tx = MakeTransactionRef(stake);
+    BOOST_REQUIRE(stake_tx->IsCoinStake());
+
+    CMerkleTx wallet_stake(stake_tx);
+    wallet_stake.SetMerkleBranch(chainActive.Tip()->GetBlockHash(), -1);
+
+    auto chain = interfaces::MakeChain();
+    LockAnnotation lock(::cs_main);
+    auto locked_chain = chain->lock();
+    BOOST_REQUIRE_LT(wallet_stake.GetDepthInMainChain(*locked_chain), 0);
+    BOOST_CHECK_EQUAL(wallet_stake.GetBlocksToMaturity(*locked_chain), COINBASE_MATURITY + 1);
+}
+
 BOOST_FIXTURE_TEST_CASE(scan_for_wallet_transactions, TestChain100Setup)
 {
     auto chain = interfaces::MakeChain();

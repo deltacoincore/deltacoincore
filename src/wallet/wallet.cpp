@@ -4677,7 +4677,11 @@ int CMerkleTx::GetBlocksToMaturity(interfaces::Chain::Lock& locked_chain) const
     if (!IsCoinBase() && !tx->IsCoinStake())
         return 0;
     int chain_depth = GetDepthInMainChain(locked_chain);
-    assert(chain_depth >= 0); // generated transactions should not be conflicted
+    // Older wallets can retain coinstakes which later conflicted with the main
+    // chain. Keep those outputs unavailable without aborting wallet startup.
+    if (tx->IsCoinStake() && chain_depth < 0)
+        return COINBASE_MATURITY + 1;
+    assert(chain_depth >= 0); // coinbase transactions should not be conflicted
     return std::max(0, (COINBASE_MATURITY+1) - chain_depth);
 }
 
