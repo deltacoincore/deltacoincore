@@ -64,6 +64,16 @@ void TestStakeTransactionRecord()
     QCOMPARE(records.front().debit, CAmount{0});
     QVERIFY(!records.front().involvesWatchAddress);
 
+    // Immature coinstakes expose zero through WalletTx::credit. The GUI must
+    // still derive the reward from owned outputs and never show the principal
+    // as a large negative amount while the row waits for maturity.
+    wtx.credit = 0;
+    const QList<TransactionRecord> immatureRecords = TransactionRecord::decomposeTransaction(wtx);
+    QCOMPARE(immatureRecords.size(), 1);
+    QCOMPARE(immatureRecords.front().type, TransactionRecord::Staked);
+    QCOMPARE(immatureRecords.front().credit, 333 * COIN);
+    QCOMPARE(immatureRecords.front().debit, CAmount{0});
+
     interfaces::WalletTxStatus status{};
     status.block_height = 100;
     status.depth_in_main_chain = 1;

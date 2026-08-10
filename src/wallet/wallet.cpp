@@ -2017,7 +2017,7 @@ CAmount CWalletTx::GetCredit(interfaces::Chain::Lock& locked_chain, const ismine
 
 CAmount CWalletTx::GetImmatureCredit(interfaces::Chain::Lock& locked_chain, bool fUseCache) const
 {
-    if (IsImmatureCoinBase(locked_chain) && IsInMainChain(locked_chain)) {
+    if (IsCoinBase() && GetBlocksToMaturity(locked_chain) > 0 && IsInMainChain(locked_chain)) {
         if (fUseCache && fImmatureCreditCached)
             return nImmatureCreditCached;
         nImmatureCreditCached = pwallet->GetCredit(*tx, ISMINE_SPENDABLE);
@@ -2025,6 +2025,14 @@ CAmount CWalletTx::GetImmatureCredit(interfaces::Chain::Lock& locked_chain, bool
         return nImmatureCreditCached;
     }
 
+    return 0;
+}
+
+CAmount CWalletTx::GetImmatureStakeCredit(interfaces::Chain::Lock& locked_chain, const isminefilter& filter) const
+{
+    if (tx->IsCoinStake() && GetBlocksToMaturity(locked_chain) > 0 && IsInMainChain(locked_chain)) {
+        return pwallet->GetCredit(*tx, filter);
+    }
     return 0;
 }
 
@@ -2075,7 +2083,7 @@ CAmount CWalletTx::GetAvailableCredit(interfaces::Chain::Lock& locked_chain, boo
 
 CAmount CWalletTx::GetImmatureWatchOnlyCredit(interfaces::Chain::Lock& locked_chain, const bool fUseCache) const
 {
-    if (IsImmatureCoinBase(locked_chain) && IsInMainChain(locked_chain)) {
+    if (IsCoinBase() && GetBlocksToMaturity(locked_chain) > 0 && IsInMainChain(locked_chain)) {
         if (fUseCache && fImmatureWatchCreditCached)
             return nImmatureWatchCreditCached;
         nImmatureWatchCreditCached = pwallet->GetCredit(*tx, ISMINE_WATCH_ONLY);
@@ -2247,6 +2255,17 @@ CAmount CWallet::GetImmatureBalance() const
             const CWalletTx* pcoin = &entry.second;
             nTotal += pcoin->GetImmatureCredit(*locked_chain);
         }
+    }
+    return nTotal;
+}
+
+CAmount CWallet::GetStakeBalance(const isminefilter& filter) const
+{
+    CAmount nTotal = 0;
+    auto locked_chain = chain().lock();
+    LOCK(cs_wallet);
+    for (const auto& entry : mapWallet) {
+        nTotal += entry.second.GetImmatureStakeCredit(*locked_chain, filter);
     }
     return nTotal;
 }

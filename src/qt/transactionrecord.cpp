@@ -39,7 +39,16 @@ QList<TransactionRecord> TransactionRecord::decomposeTransaction(const interface
 
     if (wtx.is_coinstake)
     {
-        TransactionRecord sub(hash, nTime, TransactionRecord::Staked, "", 0, nNet);
+        // GetCredit intentionally reports zero while a coinstake is immature.
+        // Derive the wallet-owned output value directly so the cached GUI row
+        // always shows the reward instead of the temporarily locked principal.
+        CAmount stakeCredit = 0;
+        for (size_t i = 0; i < wtx.tx->vout.size() && i < wtx.txout_is_mine.size(); ++i) {
+            if (wtx.txout_is_mine[i]) {
+                stakeCredit += wtx.tx->vout[i].nValue;
+            }
+        }
+        TransactionRecord sub(hash, nTime, TransactionRecord::Staked, "", 0, stakeCredit - nDebit);
         for (const isminetype mine : wtx.txin_is_mine) {
             if (mine & ISMINE_WATCH_ONLY) {
                 sub.involvesWatchAddress = true;

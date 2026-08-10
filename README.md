@@ -30,7 +30,7 @@ node, RPC interface, and command-line tools for the DECO network.
 | P2P port | `33604` |
 | RPC port | `33603` |
 | Protocol | `70016` |
-| Current wallet | `v1.1.9` |
+| Current wallet | `v1.1.10` |
 | License | MIT |
 
 ## Get Deltacoin Core
@@ -47,7 +47,8 @@ of `wallet.dat`. Official release notes describe any version-specific steps.
 
 Deltacoin uses scrypt proof of work alongside proof of stake. An encrypted
 wallet must be unlocked for staking before it can create proof-of-stake
-blocks. Wallet v1.1.9 displays the net staking reward in transaction history
+blocks. Wallet v1.1.10 displays the net staking reward in transaction history,
+shows temporarily locked staking funds separately from mined and pending funds,
 and can split large coinstake returns into more practical wallet outputs.
 
 The default split threshold is `20,000 DECO`. It can be changed locally with
