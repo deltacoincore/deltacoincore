@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #if defined(HAVE_CONFIG_H)
+#include <qt/wallettheme.h>
 #include <config/bitcoin-config.h>
 #endif
 
@@ -255,7 +256,7 @@ void Intro::setStatus(int status, const QString &message, quint64 bytesAvailable
         break;
     case FreespaceChecker::ST_ERROR:
         ui->errorMessage->setText(tr("Error") + ": " + message);
-        ui->errorMessage->setStyleSheet("QLabel { color: #800000 }");
+        ui->errorMessage->setStyleSheet(WalletTheme::dark() ? "QLabel { color: #ff9b9b }" : "QLabel { color: #800000 }");
         break;
     }
     /* Indicate number of bytes available */
@@ -267,7 +268,7 @@ void Intro::setStatus(int status, const QString &message, quint64 bytesAvailable
         if(bytesAvailable < requiredSpace * GB_BYTES)
         {
             freeString += " " + tr("(of %n GB needed)", "", requiredSpace);
-            ui->freeSpace->setStyleSheet("QLabel { color: #800000 }");
+            ui->freeSpace->setStyleSheet(WalletTheme::dark() ? "QLabel { color: #ff9b9b }" : "QLabel { color: #800000 }");
         } else {
             ui->freeSpace->setStyleSheet("");
         }

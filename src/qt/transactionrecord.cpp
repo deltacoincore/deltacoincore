@@ -49,6 +49,19 @@ QList<TransactionRecord> TransactionRecord::decomposeTransaction(const interface
             }
         }
         TransactionRecord sub(hash, nTime, TransactionRecord::Staked, "", 0, stakeCredit - nDebit);
+        for (size_t i = 0; i < wtx.tx->vout.size() && i < wtx.txout_is_mine.size(); ++i) {
+            if (!wtx.txout_is_mine[i] || wtx.tx->vout[i].IsEmpty()) continue;
+            CTxDestination destination;
+            if (ExtractDestination(wtx.tx->vout[i].scriptPubKey, destination)) {
+                const QString address = QString::fromStdString(EncodeDestination(destination));
+                if (!sub.stakeAddresses.contains(address)) sub.stakeAddresses.append(address);
+            } else {
+                sub.stakeAddressIncomplete = true;
+            }
+        }
+        if (sub.stakeAddresses.size() == 1 && !sub.stakeAddressIncomplete) {
+            sub.address = sub.stakeAddresses.front().toStdString();
+        }
         for (const isminetype mine : wtx.txin_is_mine) {
             if (mine & ISMINE_WATCH_ONLY) {
                 sub.involvesWatchAddress = true;

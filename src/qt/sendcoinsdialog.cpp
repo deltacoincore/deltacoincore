@@ -3,6 +3,7 @@
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
 #if defined(HAVE_CONFIG_H)
+#include <qt/wallettheme.h>
 #include <config/bitcoin-config.h>
 #endif
 
@@ -338,7 +339,7 @@ void SendCoinsDialog::on_sendButton_clicked()
         questionString.append(" (" + QString::number((double)currentTransaction.getTransactionSize() / 1000) + " kB): ");
 
         // append transaction fee value
-        questionString.append("<span style='color:#aa0000; font-weight:bold;'>");
+        questionString.append(WalletTheme::dark() ? "<span style='color:#ff9b9b; font-weight:bold;'>" : "<span style='color:#aa0000; font-weight:bold;'>");
         questionString.append(BitcoinUnits::formatHtmlWithUnit(model->getOptionsModel()->getDisplayUnit(), txFee));
         questionString.append("</span><br />");
 

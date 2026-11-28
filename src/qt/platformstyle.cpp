@@ -97,21 +97,21 @@ PlatformStyle::PlatformStyle(const QString &_name, bool _imagesOnButtons, bool _
 
 QImage PlatformStyle::SingleColorImage(const QString& filename) const
 {
-    if (!colorizeIcons)
+    if (!colorizeIcons && !WalletTheme::dark())
         return QImage(filename);
     return ColorizeImage(filename, SingleColor());
 }
 
 QIcon PlatformStyle::SingleColorIcon(const QString& filename) const
 {
-    if (!colorizeIcons)
+    if (!colorizeIcons && !WalletTheme::dark())
         return QIcon(filename);
     return ColorizeIcon(filename, SingleColor());
 }
 
 QIcon PlatformStyle::SingleColorIcon(const QIcon& icon) const
 {
-    if (!colorizeIcons)
+    if (!colorizeIcons && !WalletTheme::dark())
         return icon;
     return ColorizeIcon(icon, SingleColor());
 }

@@ -1,6 +1,7 @@
 #include <qt/test/wallettests.h>
 #include <qt/test/util.h>
 
+#include <consensus/consensus.h>
 #include <init.h>
 #include <interfaces/chain.h>
 #include <interfaces/node.h>
@@ -31,6 +32,8 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QPushButton>
+#include <QToolButton>
+#include <QSettings>
 #include <QTimer>
 #include <QVBoxLayout>
 #include <QTextEdit>
@@ -63,6 +66,34 @@ void TestStakeTransactionRecord()
     QCOMPARE(records.front().credit, 333 * COIN);
     QCOMPARE(records.front().debit, CAmount{0});
     QVERIFY(!records.front().involvesWatchAddress);
+    QVERIFY(records.front().address.empty());
+    QVERIFY(records.front().stakeAddressIncomplete);
+
+    // Synthetic destinations, including split payouts and multiple addresses.
+    const CKeyID first(uint160(std::vector<unsigned char>(20, 1)));
+    const CKeyID second(uint160(std::vector<unsigned char>(20, 2)));
+    CMutableTransaction addressed(*wtx.tx);
+    addressed.vout[1].scriptPubKey = GetScriptForDestination(first);
+    wtx.tx = MakeTransactionRef(addressed);
+    auto addressedRows = TransactionRecord::decomposeTransaction(wtx);
+    QCOMPARE(addressedRows.front().address, EncodeDestination(first));
+    QCOMPARE(addressedRows.front().stakeAddresses.size(), 1);
+    QCOMPARE(addressedRows.front().credit, CAmount{333 * COIN});
+    addressed.vout[1].nValue -= COIN;
+    addressed.vout.emplace_back(COIN, GetScriptForDestination(first));
+    wtx.txout_is_mine.push_back(ISMINE_SPENDABLE);
+    wtx.tx = MakeTransactionRef(addressed);
+    addressedRows = TransactionRecord::decomposeTransaction(wtx);
+    QCOMPARE(addressedRows.front().stakeAddresses.size(), 1);
+    QCOMPARE(addressedRows.front().address, EncodeDestination(first));
+    QCOMPARE(addressedRows.front().credit, CAmount{333 * COIN});
+    addressed.vout[2].scriptPubKey = GetScriptForDestination(second);
+    wtx.tx = MakeTransactionRef(addressed);
+    addressedRows = TransactionRecord::decomposeTransaction(wtx);
+    QCOMPARE(addressedRows.front().stakeAddresses.size(), 2);
+    QVERIFY(addressedRows.front().address.empty());
+    QCOMPARE(addressedRows.front().credit, CAmount{333 * COIN});
+
 
     // Immature coinstakes expose zero through WalletTx::credit. The GUI must
     // still derive the reward from owned outputs and never show the principal
@@ -215,7 +246,7 @@ void BumpFee(TransactionView& view, const uint256& txid, bool expectDisabled, st
 //     src/qt/test/test_bitcoin-qt -platform cocoa    # macOS
 void TestGUI()
 {
-    // Set up wallet and chain with 105 blocks (5 mature blocks for spending).
+    // The fixture mines COINBASE_MATURITY blocks; add five mature rewards.
     TestChain100Setup test;
     for (int i = 0; i < 5; ++i) {
         test.CreateAndProcessBlock({}, GetScriptForRawPubKey(test.coinbaseKey.GetPubKey()));
@@ -254,10 +285,10 @@ void TestGUI()
 
     // Send two transactions, and verify they are added to transaction list.
     TransactionTableModel* transactionTableModel = walletModel.getTransactionTableModel();
-    QCOMPARE(transactionTableModel->rowCount({}), 105);
+    QCOMPARE(transactionTableModel->rowCount({}), COINBASE_MATURITY + 5);
     uint256 txid1 = SendCoins(*wallet.get(), sendCoinsDialog, CKeyID(), 5 * COIN, false /* rbf */);
     uint256 txid2 = SendCoins(*wallet.get(), sendCoinsDialog, CKeyID(), 10 * COIN, true /* rbf */);
-    QCOMPARE(transactionTableModel->rowCount({}), 107);
+    QCOMPARE(transactionTableModel->rowCount({}), COINBASE_MATURITY + 7);
     QVERIFY(FindTx(*transactionTableModel, txid1).isValid());
     QVERIFY(FindTx(*transactionTableModel, txid2).isValid());
 
@@ -277,6 +308,46 @@ void TestGUI()
     CAmount balance = walletModel.wallet().getBalance();
     QString balanceComparison = BitcoinUnits::formatWithUnit(unit, balance, false, BitcoinUnits::separatorAlways);
     QCOMPARE(balanceText, balanceComparison);
+    // Display privacy never changes wallet balances and survives new overview
+    // construction. It also propagates to another open wallet overview.
+    QToolButton *privacy = overviewPage.findChild<QToolButton*>("overviewPrivacyButton");
+    QVERIFY(privacy);
+    QVERIFY(!privacy->isChecked());
+    privacy->click();
+    QVERIFY(privacy->isChecked());
+    QCOMPARE(balanceLabel->text(), QString(6, QChar(0x2022)));
+    QVERIFY(overviewPage.findChild<QListView*>("listTransactions")->isHidden());
+    QCOMPARE(walletModel.wallet().getBalance(), balance);
+    overviewPage.setBalance(walletModel.wallet().getBalances());
+    QCOMPARE(balanceLabel->text(), QString(6, QChar(0x2022)));
+    {
+        OverviewPage secondOverview(platformStyle.get());
+        secondOverview.setWalletModel(&walletModel);
+        QToolButton *secondPrivacy = secondOverview.findChild<QToolButton*>("overviewPrivacyButton");
+        QVERIFY(secondPrivacy && secondPrivacy->isChecked());
+        QCOMPARE(secondOverview.findChild<QLabel*>("labelBalance")->text(), QString(6, QChar(0x2022)));
+        privacy->click();
+        QVERIFY(!secondPrivacy->isChecked());
+        QCOMPARE(secondOverview.findChild<QLabel*>("labelBalance")->text(), balanceComparison);
+    }
+    QCOMPARE(balanceLabel->text(), balanceComparison);
+    // Inline current-price decoration must not alter numeric/copy/export roles.
+    const QModelIndex amountIndex = transactionTableModel->index(0,TransactionTableModel::Amount);
+    const QVariant rawAmount = amountIndex.data(TransactionTableModel::AmountRole);
+    const QVariant editAmount = amountIndex.data(Qt::EditRole);
+    const QVariant copyAmount = amountIndex.data(TransactionTableModel::FormattedAmountRole);
+    QVERIFY(rawAmount.isValid() && copyAmount.isValid());
+    QVERIFY(amountIndex.data(TransactionTableModel::CoinAmountWithUnitRole).toString().contains("DECO"));
+    QVERIFY(amountIndex.data(TransactionTableModel::CurrentCashEstimateRole).toString().isEmpty());
+    QTest::qWait(1100); // Price refresh can repaint without changing coin roles.
+    QCOMPARE(amountIndex.data(TransactionTableModel::AmountRole),rawAmount);
+    QCOMPARE(amountIndex.data(Qt::EditRole),editAmount);
+    QCOMPARE(amountIndex.data(TransactionTableModel::FormattedAmountRole),copyAmount);
+
+    QVERIFY(!overviewPage.findChild<QListView*>("listTransactions")->isHidden());
+    QVERIFY(!QSettings().value("walletOverviewPrivacy").toBool());
+    QCOMPARE(walletModel.wallet().getBalance(), balance);
+
 
     // Check Request Payment button
     ReceiveCoinsDialog receiveCoinsDialog(platformStyle.get());

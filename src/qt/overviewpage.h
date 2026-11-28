@@ -10,11 +10,14 @@
 #include <QWidget>
 #include <memory>
 
+namespace WalletMarket { class Display; }
 class ClientModel;
 class TransactionFilterProxy;
 class TxViewDelegate;
 class PlatformStyle;
 class WalletModel;
+class QToolButton;
+class QLabel;
 
 namespace Ui {
     class OverviewPage;
@@ -46,6 +49,11 @@ Q_SIGNALS:
 
 private:
     Ui::OverviewPage *ui;
+    WalletMarket::Display *marketDisplay{nullptr};
+    QToolButton *privacyButton{nullptr};
+    QLabel *privacyNotice{nullptr};
+    void applyPrivacy();
+    bool eventFilter(QObject *watched, QEvent *event) override;
     ClientModel *clientModel;
     WalletModel *walletModel;
     interfaces::WalletBalances m_balances;

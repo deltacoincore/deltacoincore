@@ -2,6 +2,13 @@
 // Distributed under the MIT software license, see the accompanying
 // file COPYING or http://www.opensource.org/licenses/mit-license.php.
 
+#include <qt/walletmarket.h>
+#include <qt/walletamountdelegate.h>
+#include <QApplication>
+#include <QToolButton>
+#include <QDynamicPropertyChangeEvent>
+#include <QSettings>
+#include <chainparams.h>
 #include <qt/overviewpage.h>
 #include <qt/forms/ui_overviewpage.h>
 
@@ -45,8 +52,6 @@ public:
         int xspace = DECORATION_SIZE + 8;
         int ypad = 6;
         int halfheight = (mainRect.height() - 2*ypad)/2;
-        QRect amountRect(mainRect.left() + xspace, mainRect.top()+ypad, mainRect.width() - xspace, halfheight);
-        QRect addressRect(mainRect.left() + xspace, mainRect.top()+ypad+halfheight, mainRect.width() - xspace, halfheight);
         icon = platformStyle->SingleColorIcon(icon);
         icon.paint(painter, decorationRect);
 
@@ -62,16 +67,7 @@ public:
             foreground = brush.color();
         }
 
-        painter->setPen(foreground);
-        QRect boundingRect;
-        painter->drawText(addressRect, Qt::AlignLeft|Qt::AlignVCenter, address, &boundingRect);
-
-        if (index.data(TransactionTableModel::WatchonlyRole).toBool())
-        {
-            QIcon iconWatchonly = qvariant_cast<QIcon>(index.data(TransactionTableModel::WatchonlyDecorationRole));
-            QRect watchonlyRect(boundingRect.right() + 5, mainRect.top()+ypad+halfheight, 16, halfheight);
-            iconWatchonly.paint(painter, watchonlyRect);
-        }
+        const QColor addressColor = foreground;
 
         if(amount < 0)
         {
@@ -91,10 +87,12 @@ public:
         {
             amountText = QString("[") + amountText + QString("]");
         }
-        painter->drawText(amountRect, Qt::AlignRight|Qt::AlignVCenter, amountText);
-
-        painter->setPen(option.palette.color(QPalette::Text));
-        painter->drawText(amountRect, Qt::AlignLeft|Qt::AlignVCenter, GUIUtil::dateTimeStr(date));
+        QIcon watchIcon;
+        if (index.data(TransactionTableModel::WatchonlyRole).toBool())
+            watchIcon = platformStyle->TextColorIcon(qvariant_cast<QIcon>(index.data(TransactionTableModel::WatchonlyDecorationRole)));
+        const QRect content(mainRect.left()+xspace,mainRect.top()+ypad,mainRect.width()-xspace,2*halfheight);
+        WalletAmounts::paintRecent(painter,content,option.font,option.palette,amountText,
+            index.data(TransactionTableModel::CurrentCashEstimateRole).toString(),GUIUtil::dateTimeStr(date),address,foreground,addressColor,watchIcon);
 
         painter->restore();
     }
@@ -118,6 +116,44 @@ OverviewPage::OverviewPage(const PlatformStyle *platformStyle, QWidget *parent) 
     txdelegate(new TxViewDelegate(platformStyle, this))
 {
     ui->setupUi(this);
+    QLabel *unitQuote = new QLabel(this);
+    unitQuote->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    unitQuote->setProperty("walletHint", true);
+    unitQuote->setWordWrap(true);
+    QLabel *fiatTotal = new QLabel(this);
+    fiatTotal->setAlignment(Qt::AlignRight | Qt::AlignVCenter);
+    fiatTotal->setProperty("walletHint", true);
+    fiatTotal->setWordWrap(true);
+    QPalette hintPalette = unitQuote->palette();
+    hintPalette.setColor(QPalette::WindowText, hintPalette.color(QPalette::Window).lightness() < 128 ? QColor("#b5bac1") : QColor("#626b77"));
+    unitQuote->setPalette(hintPalette);
+    fiatTotal->setPalette(hintPalette);
+    ui->topLayout->insertWidget(1, unitQuote);
+    ui->gridLayout->addWidget(fiatTotal, 7, 0, 1, 2);
+    marketDisplay = new WalletMarket::Display(unitQuote, fiatTotal, false, QUrl(), QString(), "DECO", this, true);
+    if (!qApp->property("walletOverviewPrivacy").isValid())
+        qApp->setProperty("walletOverviewPrivacy", QSettings().value("walletOverviewPrivacy", false).toBool());
+    privacyButton = new QToolButton(this);
+    privacyButton->setObjectName("overviewPrivacyButton");
+    privacyButton->setCheckable(true);
+    privacyButton->setChecked(qApp->property("walletOverviewPrivacy").toBool());
+    privacyButton->setAutoRaise(true);
+    privacyButton->setIconSize(QSize(20,20));
+    QIcon privacyIcon = platformStyle->SingleColorIcon(":/icons/eye");
+    privacyIcon.addPixmap(platformStyle->SingleColorIcon(":/icons/eye_minus").pixmap(QSize(20,20)), QIcon::Normal, QIcon::On);
+    privacyButton->setIcon(privacyIcon);
+    ui->horizontalLayout_4->addWidget(privacyButton);
+    privacyNotice = new QLabel(tr("Overview balances and recent activity hidden"), this);
+    privacyNotice->setObjectName("overviewPrivacyNotice");
+    privacyNotice->setAlignment(Qt::AlignCenter);
+    privacyNotice->setWordWrap(true);
+    ui->verticalLayout->addWidget(privacyNotice);
+    qApp->installEventFilter(this);
+    connect(privacyButton, &QToolButton::toggled, this, [](bool hidden) {
+        QSettings().setValue("walletOverviewPrivacy", hidden);
+        qApp->setProperty("walletOverviewPrivacy", hidden);
+    });
+
 
     m_balances.balance = -1;
 
@@ -139,6 +175,37 @@ OverviewPage::OverviewPage(const PlatformStyle *platformStyle, QWidget *parent) 
     showOutOfSyncWarning(true);
     connect(ui->labelWalletStatus, &QPushButton::clicked, this, &OverviewPage::handleOutOfSyncWarningClicks);
     connect(ui->labelTransactionsStatus, &QPushButton::clicked, this, &OverviewPage::handleOutOfSyncWarningClicks);
+    applyPrivacy();
+}
+
+void OverviewPage::applyPrivacy()
+{
+    const bool hidden = qApp->property("walletOverviewPrivacy").toBool();
+    const bool blocked = privacyButton->blockSignals(true);
+    privacyButton->setChecked(hidden);
+    privacyButton->blockSignals(blocked);
+    const QString action = hidden ? tr("Show overview balances") : tr("Hide overview balances");
+    privacyButton->setAccessibleName(action);
+    privacyButton->setToolTip(action + "\n" + tr("Hides balances, cash estimates and recent activity on the Overview only. Other pages and notifications remain visible."));
+    marketDisplay->setPrivacy(hidden);
+    ui->listTransactions->setVisible(!hidden);
+    privacyNotice->setMinimumHeight(ui->listTransactions->minimumHeight());
+    privacyNotice->setVisible(hidden);
+    if (hidden) {
+        for (const char *name : {"labelBalance", "labelUnconfirmed", "labelImmature", "labelStake", "labelTotal", "labelWatchAvailable", "labelWatchPending", "labelWatchImmature", "labelWatchStake", "labelWatchTotal"}) {
+            if (QLabel *label = findChild<QLabel*>(QLatin1String(name))) label->setText(QString(6, QChar(0x2022)));
+        }
+    }
+}
+
+bool OverviewPage::eventFilter(QObject *watched, QEvent *event)
+{
+    if (watched == qApp && event->type() == QEvent::DynamicPropertyChange &&
+        static_cast<QDynamicPropertyChangeEvent*>(event)->propertyName() == "walletOverviewPrivacy") {
+        updateDisplayUnit();
+        applyPrivacy();
+    }
+    return QWidget::eventFilter(watched, event);
 }
 
 void OverviewPage::handleTransactionClicked(const QModelIndex &index)
@@ -154,6 +221,7 @@ void OverviewPage::handleOutOfSyncWarningClicks()
 
 OverviewPage::~OverviewPage()
 {
+    qApp->removeEventFilter(this);
     delete ui;
 }
 
@@ -161,6 +229,7 @@ void OverviewPage::setBalance(const interfaces::WalletBalances& balances)
 {
     int unit = walletModel->getOptionsModel()->getDisplayUnit();
     m_balances = balances;
+    marketDisplay->setBalance({balances.balance, balances.unconfirmed_balance, balances.immature_balance, balances.stake_balance});
     if (walletModel->privateKeysDisabled()) {
         ui->labelBalance->setText(BitcoinUnits::formatWithUnit(unit, balances.watch_only_balance, false, BitcoinUnits::separatorAlways));
         ui->labelUnconfirmed->setText(BitcoinUnits::formatWithUnit(unit, balances.unconfirmed_watch_only_balance, false, BitcoinUnits::separatorAlways));
@@ -193,6 +262,7 @@ void OverviewPage::setBalance(const interfaces::WalletBalances& balances)
     ui->labelStake->setVisible(showStake || showWatchOnlyStake);
     ui->labelStakeText->setVisible(showStake || showWatchOnlyStake);
     ui->labelWatchStake->setVisible(!walletModel->privateKeysDisabled() && showWatchOnlyStake);
+    applyPrivacy();
 }
 
 // show/hide watch-only labels
@@ -213,6 +283,11 @@ void OverviewPage::updateWatchOnlyLabels(bool showWatchOnly)
 
 void OverviewPage::setClientModel(ClientModel *model)
 {
+    if (model && model->getOptionsModel()) {
+        QNetworkProxy proxy;
+        model->getOptionsModel()->getProxySettings(proxy);
+        marketDisplay->start(proxy, Params().NetworkIDString() == "main");
+    }
     this->clientModel = model;
     if(model)
     {
@@ -225,6 +300,7 @@ void OverviewPage::setClientModel(ClientModel *model)
 void OverviewPage::setWalletModel(WalletModel *model)
 {
     this->walletModel = model;
+    if (model) model->getTransactionTableModel()->setMarketDisplay(marketDisplay);
     if(model && model->getOptionsModel())
     {
         // Set up transaction list

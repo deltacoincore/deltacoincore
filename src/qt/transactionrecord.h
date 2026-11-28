@@ -10,6 +10,7 @@
 
 #include <QList>
 #include <QString>
+#include <QStringList>
 
 namespace interfaces {
 class Node;
@@ -118,6 +119,9 @@ public:
     qint64 time;
     Type type;
     std::string address;
+    // Owned coinstake payout destinations; split outputs are deduplicated.
+    QStringList stakeAddresses;
+    bool stakeAddressIncomplete{false};
     CAmount debit;
     CAmount credit;
     /**@}*/

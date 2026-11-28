@@ -5,6 +5,9 @@
 #ifndef BITCOIN_QT_GUICONSTANTS_H
 #define BITCOIN_QT_GUICONSTANTS_H
 
+#include <QApplication>
+#include <QPalette>
+
 /* Milliseconds between model updates */
 static const int MODEL_UPDATE_DELAY = 250;
 
@@ -17,20 +20,20 @@ static const int STATUSBAR_ICONSIZE = 16;
 static const bool DEFAULT_SPLASHSCREEN = true;
 
 /* Invalid field background style */
-#define STYLE_INVALID "background:#FF8080"
+#define STYLE_INVALID "background:#FF8080;color:#000000"
 
 /* Transaction list -- unconfirmed transaction */
-#define COLOR_UNCONFIRMED QColor(128, 128, 128)
+#define COLOR_UNCONFIRMED (QApplication::palette().color(QPalette::Window).lightness() < 128 ? QColor(170, 179, 194) : QColor(128, 128, 128))
 /* Transaction list -- negative amount */
-#define COLOR_NEGATIVE QColor(255, 0, 0)
+#define COLOR_NEGATIVE (QApplication::palette().color(QPalette::Window).lightness() < 128 ? QColor(255, 142, 142) : QColor(255, 0, 0))
 /* Transaction list -- bare address (without label) */
 #define COLOR_BAREADDRESS QColor(140, 140, 140)
 /* Transaction list -- TX status decoration - open until date */
-#define COLOR_TX_STATUS_OPENUNTILDATE QColor(64, 64, 255)
+#define COLOR_TX_STATUS_OPENUNTILDATE (QApplication::palette().color(QPalette::Window).lightness() < 128 ? QColor(142, 188, 255) : QColor(64, 64, 255))
 /* Transaction list -- TX status decoration - danger, tx needs attention */
 #define COLOR_TX_STATUS_DANGER QColor(200, 100, 100)
 /* Transaction list -- TX status decoration - default color */
-#define COLOR_BLACK QColor(0, 0, 0)
+#define COLOR_BLACK QApplication::palette().color(QPalette::Text)
 
 /* Tooltips longer than this (in characters) are converted into rich text,
    so that they can be word-wrapped.

@@ -5,6 +5,7 @@
 #ifndef BITCOIN_QT_PLATFORMSTYLE_H
 #define BITCOIN_QT_PLATFORMSTYLE_H
 
+#include <qt/wallettheme.h>
 #include <QIcon>
 #include <QPixmap>
 #include <QString>
@@ -21,8 +22,8 @@ public:
     bool getImagesOnButtons() const { return imagesOnButtons; }
     bool getUseExtraSpacing() const { return useExtraSpacing; }
 
-    QColor TextColor() const { return textColor; }
-    QColor SingleColor() const { return singleColor; }
+    QColor TextColor() const { return WalletTheme::dark() ? QApplication::palette().color(QPalette::WindowText) : textColor; }
+    QColor SingleColor() const { return WalletTheme::dark() ? QApplication::palette().color(QPalette::WindowText) : singleColor; }
 
     /** Colorize an image (given filename) with the icon color */
     QImage SingleColorImage(const QString& filename) const;

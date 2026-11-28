@@ -5,6 +5,8 @@
 #ifndef BITCOIN_QT_MODALOVERLAY_H
 #define BITCOIN_QT_MODALOVERLAY_H
 
+#include <qt/walletsyncprogress.h>
+#include <QElapsedTimer>
 #include <QDateTime>
 #include <QWidget>
 
@@ -23,6 +25,7 @@ class ModalOverlay : public QWidget
 public:
     explicit ModalOverlay(QWidget *parent);
     ~ModalOverlay();
+    void setSynced(bool synced);
 
 public Q_SLOTS:
     void tipUpdate(int count, const QDateTime& blockDate, double nVerificationProgress);
@@ -42,10 +45,15 @@ private:
     Ui::ModalOverlay *ui;
     int bestHeaderHeight; //best known height (based on the headers)
     QDateTime bestHeaderDate;
-    QVector<QPair<qint64, double> > blockProcessTime;
+    WalletSync::Rate blockRate;
+    QElapsedTimer sampleClock;
+    int lastBlockCount{-1};
+    QDateTime lastBlockDate;
+    double lastVerification{0};
+    bool fullySynced{false};
+    void refreshProgress();
     bool layerIsVisible;
     bool userClosed;
-    void UpdateHeaderSyncLabel();
 };
 
 #endif // BITCOIN_QT_MODALOVERLAY_H

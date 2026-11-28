@@ -12,6 +12,7 @@
 #include <qt/guiutil.h>
 #include <qt/paymentserver.h>
 #include <qt/transactionrecord.h>
+#include <qt/walletmarket.h>
 
 #include <consensus/consensus.h>
 #include <interfaces/node.h>
@@ -56,7 +57,7 @@ QString TransactionDesc::FormatTxStatus(const interfaces::WalletTx& wtx, const i
     }
 }
 
-QString TransactionDesc::toHTML(interfaces::Node& node, interfaces::Wallet& wallet, TransactionRecord *rec, int unit)
+QString TransactionDesc::toHTML(interfaces::Node& node, interfaces::Wallet& wallet, TransactionRecord *rec, int unit, const WalletMarket::Display *market)
 {
     int numBlocks;
     interfaces::WalletTxStatus status;
@@ -85,6 +86,16 @@ QString TransactionDesc::toHTML(interfaces::Node& node, interfaces::Wallet& wall
     if (wtx.is_coinbase)
     {
         strHTML += "<b>" + tr("Source") + ":</b> " + tr("Generated") + "<br>";
+    }
+    else if (wtx.is_coinstake)
+    {
+        strHTML += "<b>" + tr("Source") + ":</b> " + tr("Staked") + "<br>";
+        for (const QString& address : rec->stakeAddresses) {
+            strHTML += "<b>" + tr("Staking reward address") + ":</b> " + GUIUtil::HtmlEscape(address) + "<br>";
+        }
+        if (rec->stakeAddresses.isEmpty() || rec->stakeAddressIncomplete) {
+            strHTML += tr("Some staking outputs do not expose a standard address.") + "<br>";
+        }
     }
     else if (wtx.value_map.count("from") && !wtx.value_map["from"].empty())
     {
@@ -136,7 +147,16 @@ QString TransactionDesc::toHTML(interfaces::Node& node, interfaces::Wallet& wall
     //
     // Amount
     //
-    if (wtx.is_coinbase && nCredit == 0)
+    if (wtx.is_coinstake)
+    {
+        // Reuse the reward already shown by this GUI row; never present the
+        // returned principal as income, including while the reward is immature.
+        strHTML += "<b>" + tr("Staking reward") + ":</b> ";
+        strHTML += rec->credit >= 0 && rec->debit == 0
+            ? BitcoinUnits::formatHtmlWithUnit(unit, rec->credit) : tr("Unavailable");
+        strHTML += "<br>";
+    }
+    else if (wtx.is_coinbase && nCredit == 0)
     {
         //
         // Coinbase
@@ -246,7 +266,30 @@ QString TransactionDesc::toHTML(interfaces::Node& node, interfaces::Wallet& wall
         }
     }
 
+    if (!wtx.is_coinstake)
     strHTML += "<b>" + tr("Net amount") + ":</b> " + BitcoinUnits::formatHtmlWithUnit(unit, nNet, true) + "<br>";
+
+    if (market && market->isEnabled()) {
+        CAmount marketCredit = nCredit;
+        bool complete = true;
+        if (wtx.is_coinstake || wtx.is_coinbase) {
+            marketCredit = 0;
+            complete = wtx.txout_is_mine.size() == wtx.tx->vout.size();
+            for (size_t i = 0; i < wtx.tx->vout.size() && i < wtx.txout_is_mine.size(); ++i) {
+                const CTxOut& output = wtx.tx->vout[i];
+                if (wtx.txout_is_mine[i]) {
+                    if (!WalletMarket::total({marketCredit, output.nValue}, marketCredit)) complete = false;
+                } else if (wtx.is_coinstake && !output.IsEmpty()) {
+                    complete = false;
+                }
+            }
+            if (wtx.is_coinstake) {
+                complete = complete && wtx.txin_is_mine.size() == wtx.tx->vin.size();
+                for (const isminetype mine : wtx.txin_is_mine) if (!mine) complete = false;
+            }
+        }
+        strHTML += market->transactionDetails(marketCredit, nDebit, wtx.is_coinstake, complete);
+    }
 
     //
     // Message

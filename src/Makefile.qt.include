@@ -123,6 +123,10 @@ BITCOIN_QT_H = \
   qt/macdockiconhandler.h \
   qt/macnotificationhandler.h \
   qt/macos_appnap.h \
+  qt/walletmarket.h \
+  qt/walletamountdelegate.h \
+  qt/wallettheme.h \
+  qt/walletsyncprogress.h \
   qt/modaloverlay.h \
   qt/networkstyle.h \
   qt/notificator.h \

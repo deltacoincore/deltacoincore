@@ -9,6 +9,7 @@
 #include <qt/splashscreen.h>
 
 #include <qt/networkstyle.h>
+#include <qt/wallettheme.h>
 
 #include <clientversion.h>
 #include <interfaces/handler.h>
@@ -54,12 +55,12 @@ SplashScreen::SplashScreen(interfaces::Node& node, Qt::WindowFlags f, const Netw
     pixmap.setDevicePixelRatio(devicePixelRatio);
 
     QPainter pixPaint(&pixmap);
-    pixPaint.setPen(QColor(100,100,100));
+    pixPaint.setPen(WalletTheme::splashText());
 
     // draw a slightly radial gradient
     QRadialGradient gradient(QPoint(0,0), splashSize.width()/devicePixelRatio);
-    gradient.setColorAt(0, Qt::white);
-    gradient.setColorAt(1, QColor(247,247,247));
+    gradient.setColorAt(0, WalletTheme::splashCenter());
+    gradient.setColorAt(1, WalletTheme::splashEdge());
     QRect rGradient(QPoint(0,0), splashSize);
     pixPaint.fillRect(rGradient, gradient);
 
@@ -204,7 +205,7 @@ void SplashScreen::showMessage(const QString &message, int alignment, const QCol
 {
     curMessage = message;
     curAlignment = alignment;
-    curColor = color;
+    curColor = WalletTheme::dark() ? WalletTheme::splashText() : color;
     update();
 }
 

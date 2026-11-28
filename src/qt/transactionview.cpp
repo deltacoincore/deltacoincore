@@ -15,6 +15,7 @@
 #include <qt/transactionfilterproxy.h>
 #include <qt/transactionrecord.h>
 #include <qt/transactiontablemodel.h>
+#include <qt/walletamountdelegate.h>
 #include <qt/walletmodel.h>
 
 #include <ui_interface.h>
@@ -226,6 +227,7 @@ void TransactionView::setModel(WalletModel *_model)
 
         transactionView->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
         transactionView->setModel(transactionProxyModel);
+        transactionView->setItemDelegateForColumn(TransactionTableModel::Amount, new WalletAmounts::AmountDelegate(TransactionTableModel::CoinAmountWithUnitRole,TransactionTableModel::CurrentCashEstimateRole,transactionView));
         transactionView->setAlternatingRowColors(true);
         transactionView->setSelectionBehavior(QAbstractItemView::SelectRows);
         transactionView->setSelectionMode(QAbstractItemView::ExtendedSelection);

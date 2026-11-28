@@ -10,6 +10,8 @@
 #include <qt/optionsmodel.h>
 #include <qt/platformstyle.h>
 #include <qt/transactiondesc.h>
+#include <qt/walletmarket.h>
+#include <QTimer>
 #include <qt/transactionrecord.h>
 #include <qt/walletmodel.h>
 
@@ -203,7 +205,7 @@ public:
 
     QString describe(interfaces::Node& node, interfaces::Wallet& wallet, TransactionRecord *rec, int unit)
     {
-        return TransactionDesc::toHTML(node, wallet, rec, unit);
+        return TransactionDesc::toHTML(node, wallet, rec, unit, parent->marketDisplay.data());
     }
 
     QString getTxHex(interfaces::Wallet& wallet, TransactionRecord *rec)
@@ -229,7 +231,23 @@ TransactionTableModel::TransactionTableModel(const PlatformStyle *_platformStyle
 
     connect(walletModel->getOptionsModel(), &OptionsModel::displayUnitChanged, this, &TransactionTableModel::updateDisplayUnit);
 
+    QTimer *priceRefresh = new QTimer(this);
+    connect(priceRefresh, &QTimer::timeout, this, [this] {
+        const QByteArray state = marketDisplay ? marketDisplay->inlineState() : QByteArray();
+        if (state == marketState) return;
+        marketState = state;
+        const int rows = rowCount(QModelIndex());
+        if (rows > 0) Q_EMIT dataChanged(index(0,Status),index(rows-1,Amount));
+    });
+    priceRefresh->start(1000);
+
     subscribeToCoreSignals();
+}
+
+void TransactionTableModel::setMarketDisplay(WalletMarket::Display *display)
+{
+    marketDisplay = display;
+    marketState.clear();
 }
 
 TransactionTableModel::~TransactionTableModel()
@@ -397,7 +415,11 @@ QString TransactionTableModel::formatTxToAddress(const TransactionRecord *wtx, b
     case TransactionRecord::Generated:
         return lookupAddress(wtx->address, tooltip) + watchAddress;
     case TransactionRecord::Staked:
-        return tr("Proof of Stake") + watchAddress;
+        if (!wtx->address.empty()) return lookupAddress(wtx->address, tooltip) + watchAddress;
+        if (wtx->stakeAddresses.isEmpty()) return tr("Staking address unavailable") + watchAddress;
+        return (tooltip ? tr("Staking reward addresses: %1").arg(wtx->stakeAddresses.join(", ")) +
+            (wtx->stakeAddressIncomplete ? tr("; additional address unavailable") : QString())
+            : tr("Staking reward addresses (%1)").arg(wtx->stakeAddresses.size())) + watchAddress;
     case TransactionRecord::SendToOther:
         return QString::fromStdString(wtx->address) + watchAddress;
     case TransactionRecord::SendToSelf:
@@ -551,7 +573,12 @@ QVariant TransactionTableModel::data(const QModelIndex &index, int role) const
         }
         break;
     case Qt::ToolTipRole:
-        return formatTooltip(rec);
+    {
+        QString tooltip = formatTooltip(rec);
+        const QString estimate = marketDisplay ? marketDisplay->inlineEstimate(rec->credit,rec->debit,rec->type == TransactionRecord::Staked) : QString();
+        if (!estimate.isEmpty()) tooltip += "\n" + index.data(CoinAmountWithUnitRole).toString() + " " + estimate + "\n" + marketDisplay->inlineTooltip(rec->type == TransactionRecord::Staked);
+        return tooltip;
+    }
     case Qt::TextAlignmentRole:
         return column_alignments[index.column()];
     case Qt::ForegroundRole:
@@ -588,6 +615,14 @@ QVariant TransactionTableModel::data(const QModelIndex &index, int role) const
         return QString::fromStdString(rec->address);
     case LabelRole:
         return walletModel->getAddressTableModel()->labelForAddress(QString::fromStdString(rec->address));
+    case CurrentCashEstimateRole:
+        return marketDisplay ? marketDisplay->inlineEstimate(rec->credit,rec->debit,rec->type == TransactionRecord::Staked) : QString();
+    case CoinAmountWithUnitRole:
+    {
+        QString amount = BitcoinUnits::formatWithUnit(walletModel->getOptionsModel()->getDisplayUnit(),rec->credit+rec->debit,false,BitcoinUnits::separatorAlways);
+        if (!rec->status.countsForBalance) amount = "[" + amount + "]";
+        return amount;
+    }
     case AmountRole:
         return qint64(rec->credit + rec->debit);
     case TxHashRole:

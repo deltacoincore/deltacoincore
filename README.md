@@ -30,7 +30,7 @@ node, RPC interface, and command-line tools for the DECO network.
 | P2P port | `33604` |
 | RPC port | `33603` |
 | Protocol | `70016` |
-| Current wallet | `v1.1.10` |
+| Current wallet | `v1.1.11` |
 | License | MIT |
 
 ## Get Deltacoin Core
@@ -80,3 +80,16 @@ clear, reproducible software problems.
 
 Deltacoin Core is distributed under the MIT License. See [COPYING](COPYING)
 for the complete license text.
+
+### Wallet display update v1.1.11
+
+- Synchronization uses validated block counts and the configured header interval,
+  with a measured speed, bounded estimates, and explicit waiting states.
+- Optional dark theme in Settings, applied on the next launch.
+- Staked transaction rows show owned reward addresses, including split and multiple payouts. Existing reward and maturity accounting is preserved. Price display is dormant and sends no requests until a provider is configured in a future release.
+- No changes to protocol, consensus, staking rewards, balances, or wallet data.
+
+Linux x86_64 desktop packages include the Qt GUI and command-line tools. They
+target Ubuntu22.04-compatible desktop systems (glibc2.35, Qt5); consult the bundled
+README-LINUX.txt for runtime packages and launch instructions. They are not
+universal AppImages or ARM builds. Existing wallet data does not need migration.
