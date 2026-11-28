@@ -124,6 +124,7 @@ BITCOIN_QT_H = \
   qt/macnotificationhandler.h \
   qt/macos_appnap.h \
   qt/walletmarket.h \
+  qt/walletmarketretry.h \
   qt/walletamountdelegate.h \
   qt/wallettheme.h \
   qt/walletsyncprogress.h \

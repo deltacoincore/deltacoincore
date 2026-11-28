@@ -2,6 +2,7 @@
 // Distributed under the MIT software license; see COPYING.
 #ifndef BITCOIN_QT_WALLETMARKET_H
 #define BITCOIN_QT_WALLETMARKET_H
+#include <qt/walletmarketretry.h>
 #include <QActionGroup>
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -245,7 +246,10 @@ class Display : public QObject {
     }
     void schedule()
     {
-        poll->start(autoWake && !hasFreshQuote() ? 43200000 : 300000);
+        const qint64 cooldown=autoWake
+            ? qMin(WalletMarketRetry::remaining("api.coinpaprika.com"),WalletMarketRetry::remaining("api.coingecko.com"))
+            : WalletMarketRetry::remaining(endpoint.host());
+        poll->start(WalletMarketRetry::timerDelay(autoWake && !hasFreshQuote() ? 43200000 : 300000,cooldown));
         render();
     }
     void request(Request kind)
@@ -256,6 +260,19 @@ class Display : public QObject {
         else if (kind == PaprikaIdentity) url = QUrl("https://api.coinpaprika.com/v1/coins/" + paprikaId);
         else if (kind == PaprikaQuote) url = quoteUrl(QUrl("https://api.coinpaprika.com/v1/tickers/" + paprikaId));
         else url = QUrl("https://api.coingecko.com/api/v3/coins/" + geckoId + "?localization=false&tickers=false&market_data=true&community_data=false&developer_data=false&sparkline=false");
+        // All endpoints on a throttled provider share its cooldown, including
+        // identity requests and additional open wallet overviews.
+        if (WalletMarketRetry::remaining(url.host())>0) {
+            fetchFailed=true;
+            if (autoWake && kind!=GeckoQuote && WalletMarketRetry::remaining("api.coingecko.com")==0) {
+                render();
+                QTimer::singleShot(0,this,[this] { this->request(GeckoQuote); });
+            } else {
+                if (autoWake) provider=PaprikaIdentity;
+                schedule();
+            }
+            return;
+        }
         QNetworkRequest request(url);
         request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
         request.setAttribute(QNetworkRequest::CookieLoadControlAttribute, QNetworkRequest::Manual);
@@ -277,7 +294,10 @@ class Display : public QObject {
         connect(reply, &QNetworkReply::finished, this, [this, reply, timeout, kind] {
             timeout->stop();
             body += reply->readAll();
-            const bool ok = reply->error() == QNetworkReply::NoError && reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt() == 200 && body.size() <= 65536;
+            const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+            const QByteArray retryAfter=reply->rawHeader("Retry-After");
+            const QString host=reply->url().host();
+            const bool ok = reply->error() == QNetworkReply::NoError && status == 200 && body.size() <= 65536;
             Quote next;
             bool valid = false;
             if (kind == PaprikaIdentity) {
@@ -292,11 +312,22 @@ class Display : public QObject {
             body.clear();
             pending.clear();
             reply->deleteLater();
+            if (status==429) {
+                WalletMarketRetry::limited(host,retryAfter);
+                fetchFailed=true;
+                if (autoWake) provider=PaprikaIdentity;
+                if (autoWake && kind!=GeckoQuote && WalletMarketRetry::remaining("api.coingecko.com")==0) {
+                    render();
+                    QTimer::singleShot(0,this,[this] { this->request(GeckoQuote); });
+                } else schedule();
+                return;
+            }
             if (kind == PaprikaIdentity) {
                 QTimer::singleShot(0, this, [this, valid] { this->request(valid ? PaprikaQuote : GeckoQuote); });
                 return;
             }
             if (valid) {
+                WalletMarketRetry::success(host);
                 quote = next;
                 received.restart();
                 enabled = true;

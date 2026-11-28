@@ -30,7 +30,7 @@ node, RPC interface, and command-line tools for the DECO network.
 | P2P port | `33604` |
 | RPC port | `33603` |
 | Protocol | `70016` |
-| Current wallet | `v1.1.11` |
+| Current wallet | `v1.1.12` |
 | License | MIT |
 
 ## Get Deltacoin Core
@@ -47,7 +47,7 @@ of `wallet.dat`. Official release notes describe any version-specific steps.
 
 Deltacoin uses scrypt proof of work alongside proof of stake. An encrypted
 wallet must be unlocked for staking before it can create proof-of-stake
-blocks. Wallet v1.1.10 displays the net staking reward in transaction history,
+blocks. The wallet displays the net staking reward in transaction history,
 shows temporarily locked staking funds separately from mined and pending funds,
 and can split large coinstake returns into more practical wallet outputs.
 
@@ -81,15 +81,28 @@ clear, reproducible software problems.
 Deltacoin Core is distributed under the MIT License. See [COPYING](COPYING)
 for the complete license text.
 
-### Wallet display update v1.1.11
+## Wallet display and pricing
 
-- Synchronization uses validated block counts and the configured header interval,
-  with a measured speed, bounded estimates, and explicit waiting states.
+- Synchronization uses validated block counts, measured speed, bounded estimates,
+  and explicit waiting states.
 - Optional dark theme in Settings, applied on the next launch.
-- Staked transaction rows show owned reward addresses, including split and multiple payouts. Existing reward and maturity accounting is preserved. Price display is dormant and sends no requests until a provider is configured in a future release.
+- Staked transaction rows show owned reward addresses, including split and
+  multiple payouts. Existing reward and maturity accounting is preserved.
+- Optional market estimates stay hidden until a supported DECO listing and a
+  fresh price are verified. Quiet listing checks can be disabled in Settings.
+- Supported display currencies are USD, GBP, EUR, CAD, AUD, JPY, INR, and BRL.
+  Estimates use the current price, not the transaction-time price; staking
+  estimates cover rewards only, excluding returned principal.
+- Still-fresh cached quotes are marked cached. Pricing is hidden when a fresh
+  quote is unavailable. Provider rate limits and `Retry-After` delays are respected.
+- No wallet addresses or balances are sent to price providers. Market estimates
+  can be disabled in Settings; display-currency changes take effect after restart.
 - No changes to protocol, consensus, staking rewards, balances, or wallet data.
 
 Linux x86_64 desktop packages include the Qt GUI and command-line tools. They
 target Ubuntu22.04-compatible desktop systems (glibc2.35, Qt5); consult the bundled
 README-LINUX.txt for runtime packages and launch instructions. They are not
 universal AppImages or ARM builds. Existing wallet data does not need migration.
+
+See the [latest release notes](https://github.com/deltacoincore/deltacoincore/releases/latest)
+for maintenance changes and upgrade instructions.
